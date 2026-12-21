@@ -36,24 +36,51 @@ def update_github_status_graphql(weather):
         raise ValueError('GH_TOKEN must be set in .env')
 
     status = map_weather_to_status(weather)
-    
-    query = '''
-    mutation {
-      changeUserStatus(input: {emoji: "%s", message: "%s"}) {
-        clientMutationId
-      }
-    }
-    ''' % (status['emoji'], status['message'].replace('"', '\\"'))
-    
+
     url = 'https://api.github.com/graphql'
     headers = {
         'Authorization': f'Bearer {token}',
         'Content-Type': 'application/json'
     }
+
+    current_status_query = '''
+    query {
+      viewer {
+        status {
+          indicatesLimitedAvailability
+        }
+      }
+    }
+    '''
+    current_status_response = requests.post(
+        url, json={'query': current_status_query}, headers=headers
+    )
+    current_status_data = current_status_response.json()
+
+    if 'errors' in current_status_data:
+        error_msg = current_status_data['errors'][0]['message'] if current_status_data['errors'] else 'Unknown GraphQL error'
+        raise ValueError(f'GitHub GraphQL error: {error_msg}')
+
+    current_status_response.raise_for_status()
+    existing_status = current_status_data['data']['viewer']['status']
+    is_busy = existing_status['indicatesLimitedAvailability'] if existing_status else False
+
+    query = '''
+    mutation {
+      changeUserStatus(input: {emoji: "%s", message: "%s", limitedAvailability: %s}) {
+        clientMutationId
+      }
+    }
+    ''' % (
+        status['emoji'],
+        status['message'].replace('"', '\\"'),
+        str(is_busy).lower()
+    )
+
     payload = {
         'query': query
     }
-    
+
     r = requests.post(url, json=payload, headers=headers)
     response_data = r.json()
     

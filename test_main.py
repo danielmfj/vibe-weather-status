@@ -74,6 +74,28 @@ def test_map_weather_to_status_phrase():
     assert output['message'] == 'Living in a sunny day in Copenhagen'
 
 
+@pytest.mark.parametrize('is_busy', [True, False])
+@patch('github_api.requests.post')
+def test_update_github_status_preserves_busy_state(mock_post, monkeypatch, is_busy):
+    current_status_response = Mock()
+    current_status_response.json.return_value = {
+        'data': {'viewer': {'status': {'indicatesLimitedAvailability': is_busy}}}
+    }
+    current_status_response.raise_for_status = Mock()
+
+    update_response = Mock()
+    update_response.json.return_value = {'data': {'changeUserStatus': {}}}
+    update_response.raise_for_status = Mock()
+    mock_post.side_effect = [current_status_response, update_response]
+    monkeypatch.setenv('GH_TOKEN', 'dummy_token')
+
+    update_github_status_graphql({'main': 'Clear', 'is_night': False})
+
+    assert mock_post.call_count == 2
+    update_query = mock_post.call_args_list[1].kwargs['json']['query']
+    assert f'limitedAvailability: {str(is_busy).lower()}' in update_query
+
+
 def test_default_status_emoji():
     assert DEFAULT_STATUS['emoji'] == '👀'
     assert 'unavailable' in DEFAULT_STATUS['message'].lower()
