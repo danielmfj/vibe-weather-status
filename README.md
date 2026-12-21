@@ -40,6 +40,7 @@ The app will:
 
 ## Important Notes
 - **API usage:** This app uses the OpenWeatherMap API for weather data and GitHub API `/user/status` for status updates. This is the supported approach for personal status updates (no browser automation needed).
+- **Busy status:** Weather updates preserve your current GitHub busy setting, so another tool can manage it independently.
 - **Security:** Store `GH_TOKEN` in `.env`, not in source control.
 - **API Limitation:** The `/user/status` endpoint may not be available on all GitHub accounts or token types. If you receive a 404 error, the endpoint may be restricted by GitHub or your organization's policies.
 - **Rate limits:** Be mindful of API limits for OpenWeatherMap and GitHub (core rate limit for authenticated user).
